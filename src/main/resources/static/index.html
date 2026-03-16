@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Binance Canlı Fiyatlar</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-50">
+<main class="max-w-5xl mx-auto px-4 py-8">
+    <header class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">Binance Canlı Fiyatlar</h1>
+            <p class="text-sm text-slate-400">
+                En popüler coinlerin fiyatlarını anlık olarak izleyin.
+            </p>
+        </div>
+        <button
+                id="startButton"
+                type="button"
+                class="inline-flex items-center justify-center rounded-md bg-yellow-400 px-4 py-2 text-sm font-medium text-slate-900 shadow-sm transition hover:bg-yellow-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+        >
+            Streami Başlat
+        </button>
+    </header>
+
+    <section aria-label="Popüler coin fiyat kartları" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <!-- BTC -->
+        <article
+                class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm"
+        >
+            <div class="mb-3 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-medium text-slate-400">Bitcoin</h2>
+                    <p class="text-lg font-semibold tracking-tight">BTC / USDT</p>
+                </div>
+            </div>
+            <p class="mb-1 text-2xl font-semibold tracking-tight text-yellow-400">
+                <span id="price-btcusdt">-</span>
+            </p>
+            <p class="text-xs text-slate-400">
+                Son güncelleme: <span id="time-btcusdt">-</span>
+            </p>
+        </article>
+
+        <!-- ETH -->
+        <article
+                class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm"
+        >
+            <div class="mb-3 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-medium text-slate-400">Ethereum</h2>
+                    <p class="text-lg font-semibold tracking-tight">ETH / USDT</p>
+                </div>
+            </div>
+            <p class="mb-1 text-2xl font-semibold tracking-tight text-yellow-400">
+                <span id="price-ethusdt">-</span>
+            </p>
+            <p class="text-xs text-slate-400">
+                Son güncelleme: <span id="time-ethusdt">-</span>
+            </p>
+        </article>
+
+        <!-- BNB -->
+        <article
+                class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 shadow-sm"
+        >
+            <div class="mb-3 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-medium text-slate-400">BNB</h2>
+                    <p class="text-lg font-semibold tracking-tight">BNB / USDT</p>
+                </div>
+            </div>
+            <p class="mb-1 text-2xl font-semibold tracking-tight text-yellow-400">
+                <span id="price-bnbusdt">-</span>
+            </p>
+            <p class="text-xs text-slate-400">
+                Son güncelleme: <span id="time-bnbusdt">-</span>
+            </p>
+        </article>
+    </section>
+</main>
+
+<script>
+    const apiBaseUrl = "/api/binance";
+    const symbols = ["btcusdt", "ethusdt", "bnbusdt"];
+
+    const state = {
+        btcusdt: { lastPrice: null },
+        ethusdt: { lastPrice: null },
+        bnbusdt: { lastPrice: null }
+    };
+
+    const formatTime = (timestamp) => {
+        if (!timestamp) {
+            return "-";
+        }
+        const date = new Date(timestamp);
+        if (Number.isNaN(date.getTime())) {
+            return "-";
+        }
+        return date.toLocaleTimeString("tr-TR");
+    };
+
+    const formatPrice = (price) => {
+        if (!price) {
+            return "-";
+        }
+
+        const numericPrice = Number(price);
+
+        if (!Number.isFinite(numericPrice)) {
+            return "-";
+        }
+
+        return numericPrice.toLocaleString("tr-TR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    };
+
+    const updateCard = (symbol, price, tradeTime) => {
+        const priceElement = document.getElementById("price-" + symbol);
+        const timeElement = document.getElementById("time-" + symbol);
+
+        if (!priceElement || !timeElement) {
+            return;
+        }
+
+        priceElement.textContent = formatPrice(price);
+        timeElement.textContent = formatTime(tradeTime);
+
+        state[symbol].lastPrice = price;
+    };
+
+    const fetchLastTrade = async (symbol) => {
+        try {
+            const response = await fetch(
+                apiBaseUrl + "/Last-trade?symbol=" + encodeURIComponent(symbol),
+                { method: "GET" }
+            );
+
+            if (!response.ok) {
+                return;
+            }
+
+            const data = await response.json();
+
+            if (!data || !data.p) {
+                return;
+            }
+
+            updateCard(symbol, data.p, data.T || Date.now());
+        } catch (error) {
+            console.error("Hata (fetchLastTrade):", error);
+        }
+    };
+
+    const startBackendStream = async () => {
+        try {
+            const response = await fetch(apiBaseUrl + "/start", { method: "GET" });
+            if (!response.ok) {
+                console.error("Stream başlatılırken hata:", await response.text());
+            }
+        } catch (error) {
+            console.error("Stream başlatılamadı:", error);
+        }
+    };
+
+    const initialize = () => {
+        const startButton = document.getElementById("startButton");
+
+        startButton.addEventListener("click", async () => {
+            startButton.disabled = true;
+            startButton.textContent = "Stream Çalışıyor...";
+
+            await startBackendStream();
+
+            // Her sembol için ayrı interval
+            symbols.forEach((symbol) => {
+                setInterval(() => {
+                    fetchLastTrade(symbol);
+                }, 1500);
+            });
+        });
+    };
+
+    window.addEventListener("DOMContentLoaded", initialize);
+</script>
+</body>
+</html>
